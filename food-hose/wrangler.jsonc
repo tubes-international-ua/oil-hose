@@ -20,7 +20,7 @@
     "MAIL_FROM": "Заявки з сайту <lead@tubes-international.com.ua>",
     // Leads go to the city branch (lviv@ / kyiv@ / dnipro@); marketing gets a
     // hidden copy of every lead. Set MAIL_TO to redirect all leads (test mode).
-    "MAIL_BCC": "tubes.marketing.ua@gmail.com"
+    "MAIL_BCC": "A.Mudryk@tubes-international.com"
   },
 
   "observability": {
