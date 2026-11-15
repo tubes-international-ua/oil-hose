@@ -18,9 +18,9 @@
   // Every deploy replaces vars with this block. RESEND_API_KEY is a dashboard secret.
   "vars": {
     "MAIL_FROM": "Заявки з сайту <lead@tubes-international.com.ua>",
-    // Test mode: every lead goes here instead of the city branch.
-    // Remove to restore branch routing (lviv@ / kyiv@ / dnipro@).
-    "MAIL_TO": "tubes.marketing.ua@gmail.com"
+    // Leads go to the city branch (lviv@ / kyiv@ / dnipro@); marketing gets a
+    // hidden copy of every lead. Set MAIL_TO to redirect all leads (test mode).
+    "MAIL_BCC": "tubes.marketing.ua@gmail.com"
   },
 
   "observability": {
