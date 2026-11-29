@@ -15,6 +15,18 @@
   // Every page carrying the form declares its own name so leads stay attributable
   var formName = form.getAttribute('data-form-name') || 'composite_hoses_landing';
 
+  // Keep the latest tagged visit across pages in this tab, without storing contacts.
+  var attribution = {};
+  var attributionKeys = ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gclid','gbraid','wbraid'];
+  try { attribution = JSON.parse(sessionStorage.getItem('tubes_attribution') || '{}'); } catch (_) {}
+  if (!attribution || typeof attribution !== 'object' || Array.isArray(attribution)) attribution = {};
+  var params = new URLSearchParams(window.location.search);
+  if (attributionKeys.some(function(k){ return params.has(k); })) {
+    attribution = {};
+    attributionKeys.forEach(function(k){ if(params.get(k)) attribution[k] = params.get(k); });
+    try { sessionStorage.setItem('tubes_attribution', JSON.stringify(attribution)); } catch (_) {}
+  }
+
   d.getElementById('year').textContent = new Date().getFullYear();
 
   function dl(o){ (window.dataLayer = window.dataLayer || []).push(o); }
@@ -94,7 +106,7 @@
     'f-name':  function(v){ return v.trim().length >= 2; },
     'f-city':  function(v){ return v.trim().length >= 2; },
     'f-phone': function(v){ return v.replace(/\D/g,'').length === 12; },
-    'f-email': function(v){ return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(v.trim()); }
+    'f-email': function(v){ return !v.trim() || /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(v.trim()); }
   };
   Object.keys(rules).forEach(function(id){
     var el = d.getElementById(id);
@@ -117,6 +129,7 @@
 
   form.addEventListener('submit', function(e){
     e.preventDefault();
+    if(submitBtn.disabled) return;
 
     // silently drop bot submissions caught by the honeypot
     if(d.getElementById('f-hpx').value){ dl({event:'form_honeypot'}); return; }
@@ -134,37 +147,33 @@
       form_name: formName,
       page_url: window.location.href,
       // ad attribution carried over from the landing URL
-      utm: (function(){
-        var p = new URLSearchParams(window.location.search), o = {};
-        ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gclid'].forEach(function(k){
-          if(p.get(k)) o[k] = p.get(k);
-        });
-        return o;
-      })()
+      utm: attribution
     };
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Надсилаємо...';
 
-    function done(){
-      dl({event:'generate_lead', form_name:formName, lead_city:data.city, value:1, currency:'UAH'});
+    function done(result){
+      dl({event:'generate_lead', form_name:formName, lead_id:result.lead_id});
       formWrap.style.display = 'none';
       success.classList.add('is-visible');
       if(success.scrollIntoView) success.scrollIntoView({behavior:'smooth', block:'center'});
     }
     function fail(){
+      dl({event:'form_error', form_name:formName, error_stage:'submit'});
       submitBtn.disabled = false;
       submitBtn.textContent = 'Отримати прорахунок';
       alert('Не вдалося надіслати заявку. Зателефонуйте, будь ласка: +380 32 245 93 41');
     }
 
-    if(!ENDPOINT){
-      console.warn('ENDPOINT is not set — submission is simulated.', data);
-      setTimeout(done, 400);
-      return;
-    }
     fetch(ENDPOINT, {
       method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)
-    }).then(function(r){ r.ok ? done() : fail(); }).catch(fail);
+    }).then(function(r){
+      if(!r.ok) throw new Error('Lead request failed');
+      return r.json();
+    }).then(function(result){
+      if(result.ok !== true || !result.lead_id) throw new Error('Lead not accepted');
+      done(result);
+    }).catch(fail);
   });
 })();

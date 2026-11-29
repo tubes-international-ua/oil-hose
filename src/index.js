@@ -37,6 +37,9 @@ const FORM_TOPICS = {
   composite_hoses_landing: 'композитні рукави',
   tanker_equipment: 'комплектуючі для автоцистерн',
   food_hoses_landing: 'харчові шланги',
+  fuel_hoses: 'паливні рукави в зборі',
+  chemical_hoses: 'хімічні рукави в зборі',
+  lpg_hoses: 'рукави для LPG',
 };
 
 const DEFAULT_TOPIC = FORM_TOPICS.composite_hoses_landing;
@@ -61,7 +64,7 @@ function validate(d) {
   if (!d.name || String(d.name).trim().length < 2) errors.push('name');
   if (!d.city || String(d.city).trim().length < 2) errors.push('city');
   if (String(d.phone || '').replace(/\D/g, '').length < 10) errors.push('phone');
-  if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(String(d.email || '').trim())) errors.push('email');
+  if (String(d.email || '').trim() && !/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(String(d.email).trim())) errors.push('email');
   if (d.consent !== true) errors.push('consent');
   return errors;
 }
@@ -87,7 +90,7 @@ function buildHtml(d, branch, matched, meta) {
 <table style="border-collapse:collapse">
 ${row('Ім’я', esc(d.name))}
 ${row('Телефон', `<a href="tel:${esc(String(d.phone).replace(/[^\d+]/g, ''))}">${esc(d.phone)}</a>`)}
-${row('Email', `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`)}
+${row('Email', d.email ? `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>` : 'Не вказано — зв’яжіться телефоном')}
 ${row('Місто', esc(d.city))}
 ${row('Задача', esc(d.message) || '—')}
 </table>
@@ -95,6 +98,7 @@ ${row('Задача', esc(d.message) || '—')}
 <table style="border-collapse:collapse;font-size:13px;color:#667">
 ${row('Сторінка', esc(d.page_url))}
 ${row('Мітки', utm)}
+${row('Номер звернення', esc(meta.leadId))}
 ${row('Отримано', esc(meta.time))}
 ${row('IP / країна', `${esc(meta.ip)} / ${esc(meta.country)}`)}
 </table>
@@ -129,6 +133,7 @@ async function handleLead(request, env) {
   const { branch, matched } = routeCity(d.city);
   const override = String(env.MAIL_TO || '').trim();
   const meta = {
+    leadId: crypto.randomUUID(),
     topic: Object.hasOwn(FORM_TOPICS, d.form_name) ? FORM_TOPICS[d.form_name] : DEFAULT_TOPIC,
     time: new Date().toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' }),
     ip: request.headers.get('CF-Connecting-IP') || '—',
@@ -139,10 +144,10 @@ async function handleLead(request, env) {
   const payload = {
     from: env.MAIL_FROM,
     to: [override || BRANCHES[branch].email],
-    reply_to: String(d.email).trim(),
     subject: `Заявка: ${meta.topic} — ${String(d.city).trim()} (${String(d.name).trim()})`,
     html: buildHtml(d, branch, matched, meta),
   };
+  if (String(d.email || '').trim()) payload.reply_to = String(d.email).trim();
   if (env.MAIL_BCC) payload.bcc = [env.MAIL_BCC];
 
   const res = await fetch('https://api.resend.com/emails', {
@@ -159,7 +164,7 @@ async function handleLead(request, env) {
     return json({ ok: false, error: 'send_failed' }, 502);
   }
 
-  return json({ ok: true, branch, ...(override ? { test_mode: true } : {}) });
+  return json({ ok: true, branch, lead_id: meta.leadId, ...(override ? { test_mode: true } : {}) });
 }
 
 export default {
