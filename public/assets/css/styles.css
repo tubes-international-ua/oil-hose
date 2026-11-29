@@ -1703,6 +1703,14 @@ ul {
 .rlink--center {
   text-align: center;
 }
+.rlink--actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.rlink--actions .btn {
+  text-align: center;
+}
 
 /* links to the main corporate site */
 .mainlinks {
@@ -1889,6 +1897,10 @@ ul {
 @media (max-width: 640px) {
   .kit {
     padding: 22px 18px;
+  }
+  .rlink--actions .btn {
+    flex: 1 1 100%;
+    min-width: 0;
   }
   .kit__l {
     grid-template-columns: 1fr;
